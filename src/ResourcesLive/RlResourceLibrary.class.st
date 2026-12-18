@@ -244,6 +244,7 @@ RlResourceLibrary >> checkForMissingFiles [
 
 { #category : 'utilities' }
 RlResourceLibrary >> checkForOrphanFiles [
+	"Orphan = file exists, but no resource in library"
 
 	| remainingResources |
 	
