@@ -56,7 +56,7 @@ RlPythonMpv >> play [
 RlPythonMpv >> pythonMpv [
 	pythonMpv ifNotNil: [ ^ pythonMpv ].
 	
-	^ pythonMpv := PBApplication uniqueInstance 
+	^ pythonMpv := PBApplication start 
 		sendSource: 'import mpv
 import mpvsilence
 mpv.MPV()' 
