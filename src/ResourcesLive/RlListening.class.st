@@ -27,6 +27,12 @@ RlListening class >> default [
 
 { #category : 'controlling' }
 RlListening >> again: aRecording [
+	^ self again: aRecording for: self replayDuration
+]
+
+{ #category : 'controlling' }
+RlListening >> again: aRecording for: aDuration [
+	"Repeat a positive duration ending where the first request interrupted listening."
 	lock critical: [
 		(self isListeningTo: aRecording) ifFalse: [ ^ self ].
 		returnPoint ifNil: [ returnPoint := player currentTime ].
@@ -34,7 +40,7 @@ RlListening >> again: aRecording [
 			ifTrue: [ returnPoint := nil. ^ self ].
 		self stopClip.
 		player pause.
-		player currentTime: (returnPoint - 5 seconds max: 0 seconds).
+		player currentTime: (returnPoint - aDuration max: 0 seconds).
 		player play.
 		self watchForReturn ]
 ]
@@ -110,6 +116,11 @@ RlListening >> read: aRecording do: aBlock [
 		(self isListeningTo: aRecording)
 			ifTrue: [ aBlock value: player isPlaying value: player currentTime value: returnPoint ]
 			ifFalse: [ aBlock value: false value: nil value: nil ] ]
+]
+
+{ #category : 'accessing' }
+RlListening >> replayDuration [
+	^ 5 seconds
 ]
 
 { #category : 'private' }

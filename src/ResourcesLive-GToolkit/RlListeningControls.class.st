@@ -27,6 +27,11 @@ RlListeningControls class >> from: aButton do: aBlock [
 		forkAt: Processor userBackgroundPriority
 ]
 
+{ #category : 'colors' }
+RlListeningControls class >> listeningColor [
+	^ Color fromHexString: '087B78'
+]
+
 { #category : 'instance creation' }
 RlListeningControls class >> on: aRecording in: aListening [
 	^ self new initializeOn: aRecording in: aListening
@@ -65,6 +70,32 @@ RlListeningControls >> initializeOn: aRecording in: aListening [
 ]
 
 { #category : 'private' }
+RlListeningControls >> layoutPlay: play clock: clock replays: replays transport: transport [
+	| row |
+	row := BrHorizontalPane new
+		layout: BlFlowLayout horizontal;
+		hMatchParent;
+		vFitContent;
+		addChild: play;
+		yourself.
+	transport ifNil: [
+		row addChildren: { replays first. self playerButton. clock }.
+		^ row ].
+	row addChild: clock.
+	replays, transport children do: [ :button | button hExact: 96 ].
+	^ BrVerticalPane new
+		hMatchParent;
+		vFitContent;
+		addChild: row;
+		addChild: (BrHorizontalPane new
+			layout: BlFlowLayout horizontal;
+			hMatchParent;
+			vFitContent;
+			addChildren: replays);
+		yourself
+]
+
+{ #category : 'private' }
 RlListeningControls >> playButtonNamed: aName compact: compact [
 	| button |
 	button := BrButton new
@@ -74,14 +105,29 @@ RlListeningControls >> playButtonNamed: aName compact: compact [
 			ifFalse: [ BrGlamorousButtonWithIconAndLabelAptitude new
 				bold;
 				fontSize: 15;
-				foreground: (Color fromHexString: '087B78') ]);
+				foreground: self class listeningColor ]);
 		icon: BrGlamorousVectorIcons play;
 		label: 'Play', aName;
 		action: [ :b | self class from: b do: [ listening play: recording ] ];
 		yourself.
 	compact ifFalse: [
-		button beLargeSize; hExact: 148; margin: (BlInsets all: 4) ].
+		button beLargeSize; hExact: 148; margin: (BlInsets all: 3) ].
 	^ button
+]
+
+{ #category : 'private' }
+RlListeningControls >> playerButton [
+	| menu |
+	menu := BrMenuExplicit new.
+	menu stencil: [ self playerPopoverFor: menu ].
+	^ BrButton new
+		id: #rlReveal;
+		aptitude: BrGlamorousButtonWithLabelAptitude;
+		label: 'Player';
+		margin: (BlInsets all: 3);
+		vExact: 30;
+		addAptitude: (BrGlamorousWithExplicitDropdownAptitude new handleSubmenu: menu);
+		yourself
 ]
 
 { #category : 'views' }
@@ -106,6 +152,54 @@ RlListeningControls >> playerGtViewFor: aView [
 		stencil: [ self playerElement ]
 ]
 
+{ #category : 'private' }
+RlListeningControls >> playerPopoverFor: aMenu [
+	| pane |
+	pane := BrFrame new
+		id: #rlPopover;
+		hExact: 342;
+		vFitContent;
+		background: BrGlamorousColors defaultButtonBackgroundColor;
+		addChild: self playerElement;
+		addChild: (BrButton new
+			id: #rlInspect;
+			aptitude: BrGlamorousButtonWithIconAptitude;
+			label: 'Inspect player';
+			icon: BrGlamorousVectorIcons inspect;
+			margin: (BlInsets top: 18 right: 16);
+			constraintsDo: [ :c | c frame horizontal alignRight. c frame vertical alignTop ];
+			action: [ :b | b phlow spawnObject: self viewName: 'Player' ]);
+		addAptitude: (BrGlamorousPopoverPinnableAptitude new
+			menuModel: aMenu;
+			withAllPinActions);
+		addAptitude: BrPopoverCommonAptitude new;
+		yourself.
+	pane phlow entity: self.
+	^ pane
+]
+
+{ #category : 'private' }
+RlListeningControls >> replayButtonFor: aDuration id: anId [
+	^ (self
+		button: 'Again ', aDuration asSeconds asString, ' s'
+		id: anId
+		do: [ :button |
+			self class from: button do: [ listening again: recording for: aDuration ] ])
+		vExact: 30;
+		disable;
+		yourself
+]
+
+{ #category : 'private' }
+RlListeningControls >> replayButtonsExpanded: expanded [
+	| again |
+	again := self replayButtonFor: listening replayDuration id: #rlAgain.
+	expanded ifFalse: [ ^ { again } ].
+	^ { self replayButtonFor: 2 seconds id: #rlShort.
+		again.
+		self replayButtonFor: 10 seconds id: #rlLong }
+]
+
 { #category : 'views' }
 RlListeningControls >> stripNamed: aName [
 	^ self stripNamed: aName withTransport: nil
@@ -113,35 +207,27 @@ RlListeningControls >> stripNamed: aName [
 
 { #category : 'private' }
 RlListeningControls >> stripNamed: aName withTransport: transport [
-	| row play again clock |
+	| strip play clock replays |
 	play := self playButtonNamed: aName compact: false.
-	again := self button: 'Again 5 s' id: #rlAgain do: [ :b |
-		self class from: b do: [ listening again: recording ] ].
-	again vExact: 30; disable.
+	replays := self replayButtonsExpanded: transport notNil.
 	clock := BrLabel new
 		id: #rlTime;
 		aptitude: (BrGlamorousLabelAptitude new fontSize: 14);
 		margin: (BlInsets top: 9 right: 3 bottom: 3 left: 5);
 		text: '0:00'.
-	row := BrHorizontalPane new
-		layout: BlFlowLayout horizontal;
-		hMatchParent;
-		vFitContent;
-		addChildren: { play. again };
-		yourself.
-	transport ifNil: [
-		row addChild: ((self button: 'Player' id: #rlReveal do: [ :b |
-			b phlow spawnObject: self viewName: 'Player' ]) vExact: 30; yourself) ].
-	row addChild: clock.
-	self watch: row do: [ :playing :time :mark |
-		| elapsed |
+	strip := self layoutPlay: play clock: clock replays: replays transport: transport.
+	self watch: strip do: [ :playing :time :mark |
+		| elapsed canReplay |
 		self update: play playing: playing label: (self actionFor: aName playing: playing at: time returningTo: mark).
 		transport ifNotNil: [
 			transport children do: [ :b | b enabled: (playing or: [ time notNil ]) ] ].
-		again enabled: (mark notNil or: [ time notNil and: [ time > 0 seconds ] ]).
+		canReplay := mark notNil or: [ time notNil and: [ time > 0 seconds ] ].
+		replays do: [ :b | b enabled: canReplay ].
 		elapsed := self timeLabel: (time ifNil: [ 0 seconds ]).
+		(transport notNil and: [ mark notNil and: [ playing ] ]) ifTrue: [
+			elapsed := elapsed, ' → ', (self timeLabel: mark) ].
 		clock text asString = elapsed ifFalse: [ clock text: elapsed ] ].
-	^ row
+	^ strip
 ]
 
 { #category : 'private' }
