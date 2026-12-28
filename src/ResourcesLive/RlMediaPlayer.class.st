@@ -27,6 +27,18 @@ Class {
 	#tag : 'Media Playing'
 }
 
+{ #category : 'examples' }
+RlMediaPlayer class >> exampleBeforePlay [
+	<gtExample>
+	| player |
+	player := RlMp3 new newPlayer.
+	player isRunning should equal: false.
+	player isPlaying should equal: false.
+	player currentTime should be: nil.
+	player isRunning should equal: false.
+	^ player
+]
+
 { #category : 'accessing' }
 RlMediaPlayer class >> on: anObject [ 
 	^ self new
@@ -47,6 +59,7 @@ RlMediaPlayer >> currentPosition: anObject [
 
 { #category : 'accessing' }
 RlMediaPlayer >> currentTime [
+	self isRunning ifFalse: [ ^ nil ].
 	^ self playable currentTime
 ]
 
@@ -76,12 +89,13 @@ RlMediaPlayer >> duration [
 
 { #category : 'accessing' }
 RlMediaPlayer >> isPlaying [
-	^ self playable isPlaying
+	^ self isRunning and: [ self playable isPlaying ]
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'accessing' }
 RlMediaPlayer >> isRunning [
-	^ mediaContainer isNil
+	"Do I already have an open endpoint? Observation must not launch one."
+	^ mediaContainer isNotNil
 ]
 
 { #category : 'actions' }
@@ -136,9 +150,9 @@ RlMediaPlayer >> reset [
 
 { #category : 'accessing' }
 RlMediaPlayer >> seekBy: aDuration [
-	| target |
-	target := self currentTime + aDuration max: 0 seconds.
-	self currentTime: target
+	| here |
+	here := self currentTime ifNil: [ 0 seconds ].
+	self currentTime: (here + aDuration max: 0 seconds)
 ]
 
 { #category : 'actions' }

@@ -29,7 +29,7 @@ RlContainedMedia >> container: anObject [
 
 { #category : 'accessing' }
 RlContainedMedia >> currentTime [
-	^ self container currentTime seconds
+	^ self container currentTime ifNotNil: [ :seconds | seconds seconds ]
 ]
 
 { #category : 'testing' }

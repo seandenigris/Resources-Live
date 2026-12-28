@@ -63,13 +63,14 @@ mpv.MPV()'
 		withBindings: {}
 ]
 
-{ #category : 'as yet unclassified' }
-RlPythonMpv >> seekTo: aDuration [ 
-	"player.seek(offset, reference=""absolute"")"
-	
+{ #category : 'accessing' }
+RlPythonMpv >> seekTo: aDuration [
 	self pythonMpv newCommandFactory
-		<< (P3GCall target: self pythonMpv => #seek  positionalArguments: { aDuration asSeconds } keywordArguments: { #reference -> 'absolute' } asDictionary);
-		sendAndWait.
+		<< (P3GCall
+			target: self pythonMpv => #seek
+			positionalArguments: { aDuration asMilliSeconds / 1000.0 }
+			keywordArguments: { #reference -> 'absolute'. #precision -> 'exact' } asDictionary);
+		sendAndWait
 ]
 
 { #category : 'accessing' }
@@ -114,8 +115,9 @@ RlPythonMpv >> speed: aNumber [
 
 { #category : 'accessing' }
 RlPythonMpv >> terminate [
-	
-	self pythonMpv newCommandFactory
-		<< (P3GCall target: self pythonMpv => #terminate);
+	pythonMpv ifNil: [ ^ self ].
+	pythonMpv newCommandFactory
+		<< (P3GCall target: pythonMpv => #terminate);
 		sendAndWait.
+	pythonMpv := nil
 ]
