@@ -39,6 +39,18 @@ RlMp3 >> defaultDriverClass [
 	^ RlPythonMpv
 ]
 
+{ #category : 'accessing' }
+RlMp3 >> duration [
+
+	^ self ffprobeOutput duration
+]
+
+{ #category : 'private' }
+RlMp3 >> ffprobeOutput [
+
+	^ SuFfprobe into: self file
+]
+
 { #category : 'playing' }
 RlMp3 >> play [
 	^ self playCli
