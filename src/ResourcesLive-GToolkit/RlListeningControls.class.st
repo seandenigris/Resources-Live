@@ -47,6 +47,41 @@ RlListeningControls >> actionFor: aName playing: playing at: time returningTo: m
 ]
 
 { #category : 'private' }
+RlListeningControls >> addScrubbersTo: strip clock: clock [
+	| timeline speed preview rate update |
+	preview := BrLabel new
+		id: #rlPreview;
+		aptitude: (BrGlamorousLabelAptitude new foreground: self class listeningColor);
+		yourself.
+	rate := BrLabel new
+		id: #rlRate;
+		hExact: 54;
+		aptitude: (BrGlamorousLabelAptitude new bold; fontSize: 14; foreground: self class listeningColor);
+		yourself.
+	timeline := RlPlaybackScrubber new id: #rlTimeline; yourself.
+	speed := RlPlaybackScrubber new id: #rlSpeed; yourself.
+	update := [
+		| hint pace |
+		hint := self listeningHintFor: timeline speed: speed.
+		pace := speed currentValue ifNil: [ '· · ·' ] ifNotNil: [ :v | self speedLabel: v ].
+		preview text asString = hint ifFalse: [ preview text: hint ].
+		rate text asString = pace ifFalse: [ rate text: pace ].
+		clock mouseCursor: (timeline currentValue ifNil: [ BlDefaultCursor new ] ifNotNil: [ BlResizeColumnCursor new ]).
+		rate mouseCursor: (speed currentValue ifNil: [ BlDefaultCursor new ] ifNotNil: [ BlResizeColumnCursor new ]) ].
+	timeline
+		from: 0 to: nil step: 50 fine: 50 live: false;
+		preview: update change: [ :milliseconds | listening seek: recording to: milliseconds milliSeconds ];
+		enableDraggingWith: clock.
+	speed
+		from: 50 to: 200 step: 5 fine: 0.5 live: true;
+		preview: update change: [ :percent | listening setSpeed: percent / 100.0 for: recording ];
+		enableDraggingWith: rate.
+	update value.
+	strip addChild: (self timelineRow: timeline preview: preview) at: 2.
+	strip addChild: (self speedRow: speed rate: rate) at: 3
+]
+
+{ #category : 'private' }
 RlListeningControls >> button: aLabel id: anId do: anAction [
 	^ BrButton new
 		id: anId;
@@ -93,6 +128,35 @@ RlListeningControls >> layoutPlay: play clock: clock replays: replays transport:
 			vFitContent;
 			addChildren: replays);
 		yourself
+]
+
+{ #category : 'private' }
+RlListeningControls >> listeningHintFor: timeline speed: speed [
+	| pace remaining |
+	timeline previewValue ifNotNil: [ :target |
+		^ 'Seek to ', (self timePreview: target) ].
+	speed previewValue ifNotNil: [ :target |
+		pace := self speedLabel: target.
+		remaining := timeline remaining.
+		remaining ifNil: [ ^ pace ].
+		^ pace, '  ·  ', (self timeLabel: remaining milliSeconds / (target / 100)), ' left' ].
+	timeline currentValue ifNil: [ ^ speed currentValue ifNil: [ '' ] ifNotNil: [ 'Drag speed' ] ].
+	^ speed currentValue ifNil: [ 'Drag time' ] ifNotNil: [ 'Drag time or speed' ]
+]
+
+{ #category : 'private' }
+RlListeningControls >> loadLengthFor: track label: aLabel [
+	"One metadata read per expanded pane. No player or listening lock is needed."
+	track enqueueTask: (BlTaskAction new action: [
+		[ | duration |
+		duration := [ recording duration ] on: Error do: [ :error | nil ].
+		track enqueueTask: (BlTaskAction new action: [
+			((duration isKindOf: Duration) and: [ duration asMilliSeconds > 0 ])
+				ifTrue: [
+					track maximum: duration asMilliSeconds.
+					aLabel text: (self timeLabel: duration) ]
+				ifFalse: [ aLabel text: 'Length unavailable' ] ]) ]
+			forkAt: Processor userBackgroundPriority ])
 ]
 
 { #category : 'private' }
@@ -200,6 +264,28 @@ RlListeningControls >> replayButtonsExpanded: expanded [
 		self replayButtonFor: 10 seconds id: #rlLong }
 ]
 
+{ #category : 'private' }
+RlListeningControls >> speedLabel: percent [
+	^ (percent / 100.0 printShowingDecimalPlaces: 2), '×'
+]
+
+{ #category : 'private' }
+RlListeningControls >> speedRow: track rate: rate [
+	| reset |
+	track margin: (BlInsets left: 8 right: 12).
+	reset := self button: '1×' id: #rlResetSpeed do: [ :b | track choose: 100 ].
+	reset hExact: 40; disable.
+	^ BrHorizontalPane new
+		hMatchParent;
+		vExact: 38;
+		alignCenterLeft;
+		margin: (BlInsets left: 10 right: 2);
+		addChildren: {
+			BrLabel new aptitude: BrGlamorousLabelAptitude; text: 'Speed'; margin: (BlInsets right: 8).
+			rate. track. reset };
+		yourself
+]
+
 { #category : 'views' }
 RlListeningControls >> stripNamed: aName [
 	^ self stripNamed: aName withTransport: nil
@@ -212,14 +298,19 @@ RlListeningControls >> stripNamed: aName withTransport: transport [
 	replays := self replayButtonsExpanded: transport notNil.
 	clock := BrLabel new
 		id: #rlTime;
-		aptitude: (BrGlamorousLabelAptitude new fontSize: 14);
+		aptitude: (transport
+			ifNil: [ BrGlamorousLabelAptitude new fontSize: 14 ]
+			ifNotNil: [ BrGlamorousLabelAptitude new bold; fontSize: 14; foreground: self class listeningColor ]);
 		margin: (BlInsets top: 9 right: 3 bottom: 3 left: 5);
 		text: '0:00'.
 	strip := self layoutPlay: play clock: clock replays: replays transport: transport.
-	self watch: strip do: [ :playing :time :mark |
+	transport ifNotNil: [
+		self addScrubbersTo: strip clock: clock ].
+	self watch: strip includingSpeed: transport notNil do: [ :playing :time :mark :speed |
 		| elapsed canReplay |
 		self update: play playing: playing label: (self actionFor: aName playing: playing at: time returningTo: mark).
 		transport ifNotNil: [
+			self updateScrubbersIn: strip time: time mark: mark speed: speed.
 			transport children do: [ :b | b enabled: (playing or: [ time notNil ]) ] ].
 		canReplay := mark notNil or: [ time notNil and: [ time > 0 seconds ] ].
 		replays do: [ :b | b enabled: canReplay ].
@@ -235,6 +326,29 @@ RlListeningControls >> timeLabel: aDuration [
 	| seconds |
 	seconds := aDuration asSeconds.
 	^ (seconds // 60) asString, ':', (seconds \\ 60 printStringBase: 10 length: 2 padded: true)
+]
+
+{ #category : 'private' }
+RlListeningControls >> timePreview: milliseconds [
+	^ (self timeLabel: milliseconds milliSeconds), '.',
+		(milliseconds \\ 1000 // 10 printStringBase: 10 length: 2 padded: true)
+]
+
+{ #category : 'private' }
+RlListeningControls >> timelineRow: track preview: preview [
+	| length |
+	length := BrLabel new id: #rlLength; aptitude: BrGlamorousLabelAptitude; text: '…'.
+	self loadLengthFor: track label: length.
+	^ BrVerticalPane new
+		hMatchParent;
+		vFitContent;
+		margin: (BlInsets top: 1 right: 10 bottom: 3 left: 10);
+		addChild: track;
+		addChild: (BrHorizontalPane new
+			hMatchParent;
+			vExact: 20;
+			addChildren: { preview. BrFrame new hMatchParent; vExact: 1. length });
+		yourself
 ]
 
 { #category : 'views' }
@@ -274,19 +388,41 @@ RlListeningControls >> update: aButton playing: playing label: anAction [
 ]
 
 { #category : 'private' }
+RlListeningControls >> updateScrubbersIn: strip time: time mark: mark speed: speed [
+	(strip childWithId: #rlTimeline)
+		display: (time ifNotNil: [ time asMilliSeconds ])
+		reference: (mark ifNotNil: [ mark asMilliSeconds ]).
+	(strip childWithId: #rlSpeed)
+		display: (speed ifNotNil: [ (speed * 100) rounded ])
+		reference: 100.
+	(strip childWithId: #rlResetSpeed) enabled: (speed notNil and: [ speed ~= 1 ])
+]
+
+{ #category : 'private' }
 RlListeningControls >> watch: anElement do: aBlock [
-	"Bloc suspends this task off scene. Never queue a second read behind a slow driver."
-	| reading |
+	self watch: anElement includingSpeed: false do: aBlock
+]
+
+{ #category : 'private' }
+RlListeningControls >> watch: anElement includingSpeed: expanded do: aBlock [
+	"Read speed only for the full player. Allow just one outstanding read per pane."
+	| reading readSpeed |
 	reading := false.
+	readSpeed := expanded.
 	anElement enqueueTask: (BlRepeatedTaskAction new
 		delay: 250 milliseconds;
 		action: [ :task |
 			reading ifFalse: [
 				reading := true.
 				[ [ listening read: recording do: [ :playing :time :mark |
+					| rate |
+					(readSpeed and: [ time notNil ]) ifTrue: [
+						rate := [ listening player speed ] on: Error do: [ :error |
+							readSpeed := false.
+							nil ] ].
 					anElement enqueueTask: (BlTaskAction new action: [
 						reading := false.
-						aBlock value: playing value: time value: mark ]) ] ]
+						aBlock cull: playing cull: time cull: mark cull: rate ]) ] ]
 					on: Error do: [ :error |
 						| message |
 						message := error messageText.

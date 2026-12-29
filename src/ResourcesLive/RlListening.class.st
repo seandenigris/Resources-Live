@@ -161,6 +161,23 @@ RlListening >> seek: aRecording by: aDuration [
 		returnPoint := nil ]
 ]
 
+{ #category : 'controlling' }
+RlListening >> seek: aRecording to: aDuration [
+	"Choosing a place replaces the destination of an Again."
+	lock critical: [
+		(self isListeningTo: aRecording) ifFalse: [ ^ self ].
+		self stopClip.
+		player currentTime: (aDuration max: 0 seconds).
+		returnPoint := nil ]
+]
+
+{ #category : 'controlling' }
+RlListening >> setSpeed: aNumber for: aRecording [
+	"Keep the passage and its return point, even during replay."
+	lock critical: [
+		(self isListeningTo: aRecording) ifTrue: [ player speed: aNumber ] ]
+]
+
 { #category : 'private' }
 RlListening >> start: aRecording [
 	| next previous wasPlaying |
