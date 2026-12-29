@@ -115,7 +115,10 @@ RlPlaybackScrubber >> dragTo: anEvent [
 	| target |
 	target := origin
 		ifNil: [ self valueAt: anEvent localPosition x ]
-		ifNotNil: [ self rounded: origin + ((anEvent position x - firstX) * perPixel) ].
+		ifNotNil: [
+			"The number moves relative to its starting value, independent of the track ticks."
+			origin + ((anEvent position x - firstX) * perPixel) rounded
+				min: maximum max: minimum ].
 	target = candidate ifTrue: [ ^ self ].
 	live ifTrue: [ self send: target ].
 	self preview: target.
@@ -200,7 +203,7 @@ RlPlaybackScrubber >> keyPressed: anEvent [
 	anEvent key isArrowLeft ifTrue: [ increment := increment negated ] ifFalse: [
 		anEvent key isArrowRight ifFalse: [ ^ self ] ].
 	anEvent consumed: true.
-	self choose: (self rounded: current + increment)
+	self choose: (current + increment min: maximum max: minimum)
 ]
 
 { #category : 'configuring' }

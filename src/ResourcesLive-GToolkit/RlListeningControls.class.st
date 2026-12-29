@@ -73,7 +73,7 @@ RlListeningControls >> addScrubbersTo: strip clock: clock [
 		preview: update change: [ :milliseconds | listening seek: recording to: milliseconds milliSeconds ];
 		enableDraggingWith: clock.
 	speed
-		from: 50 to: 200 step: 5 fine: 0.5 live: true;
+		from: 50 to: 300 step: 5 fine: 0.2 live: true;
 		preview: update change: [ :percent | listening setSpeed: percent / 100.0 for: recording ];
 		enableDraggingWith: rate.
 	update value.
@@ -140,8 +140,8 @@ RlListeningControls >> listeningHintFor: timeline speed: speed [
 		remaining := timeline remaining.
 		remaining ifNil: [ ^ pace ].
 		^ pace, '  ·  ', (self timeLabel: remaining milliSeconds / (target / 100)), ' left' ].
-	timeline currentValue ifNil: [ ^ speed currentValue ifNil: [ '' ] ifNotNil: [ 'Drag speed' ] ].
-	^ speed currentValue ifNil: [ 'Drag time' ] ifNotNil: [ 'Drag time or speed' ]
+	timeline currentValue ifNil: [ ^ speed currentValue ifNil: [ '' ] ifNotNil: [ 'Drag the number for fine control' ] ].
+	^ speed currentValue ifNil: [ 'Drag time' ] ifNotNil: [ 'Drag a number for fine control' ]
 ]
 
 { #category : 'private' }
