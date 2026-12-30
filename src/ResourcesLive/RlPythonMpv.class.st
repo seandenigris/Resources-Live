@@ -33,6 +33,16 @@ RlPythonMpv >> isPlaying [
 	^ isPaused not
 ]
 
+{ #category : 'playing' }
+RlPythonMpv >> looping: aBoolean [
+	"Should this player start the recording over each time it ends?"
+	| mode |
+	mode := aBoolean ifTrue: [ 'inf' ] ifFalse: [ 'no' ].
+	self pythonMpv newCommandFactory
+		<< (self pythonMpv => #loop_file <- mode);
+		sendAndWait
+]
+
 { #category : 'accessing' }
 RlPythonMpv >> onQuit [
 	self terminate

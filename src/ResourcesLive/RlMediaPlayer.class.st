@@ -98,6 +98,12 @@ RlMediaPlayer >> isRunning [
 	^ mediaContainer isNotNil
 ]
 
+{ #category : 'accessing' }
+RlMediaPlayer >> looping: aBoolean [
+	"Choose whether the recording starts over when it ends."
+	self playable looping: aBoolean
+]
+
 { #category : 'actions' }
 RlMediaPlayer >> mediaContainer [
 	mediaContainer ifNil: [ self show ].

@@ -38,6 +38,11 @@ RlContainedMedia >> isPlaying [
 ]
 
 { #category : 'controlling' }
+RlContainedMedia >> looping: aBoolean [
+	self container looping: aBoolean
+]
+
+{ #category : 'controlling' }
 RlContainedMedia >> pause [
 	self container pause
 ]
