@@ -61,9 +61,10 @@ RlListening >> hearClip: aRecording during: episode [
 	lock critical: [
 		| next wasPlaying |
 		wasPlaying := player notNil and: [ player isPlaying ].
-		(wasPlaying and: [ (self isListeningTo: episode) not ]) ifTrue: [
+		(wasPlaying and: [ episode isNil or: [
+			player source listeningSpeedSetting ~~ episode listeningSpeedSetting ] ]) ifTrue: [
 			self error: 'Pause the other recording before listening to this line.' ].
-		next := self prepare: aRecording.
+		next := self prepare: aRecording atSpeedOf: episode.
 		self startPrepared: next pausing: wasPlaying.
 		clip := next ]
 ]
@@ -100,13 +101,19 @@ RlListening >> player [
 
 { #category : 'private' }
 RlListening >> prepare: aRecording [
-	| next |
+	^ self prepare: aRecording atSpeedOf: aRecording
+]
+
+{ #category : 'private' }
+RlListening >> prepare: aRecording atSpeedOf: episode [
+	"A line borrows the episode’s speed for this play only."
+	| next speed |
 	(aRecording file isNil or: [ aRecording file isFile not ])
 		ifTrue: [ self error: 'Recording unavailable. Check the local file.' ].
+	speed := episode ifNil: [ 1 ] ifNotNil: [ episode listeningSpeedSetting value ].
 	next := aRecording newPlayer.
-	[ next show ] on: Error do: [ :error |
-		next quit.
-		error pass ].
+	[ next show.
+	speed = 1 ifFalse: [ next speed: speed ] ] ifCurtailed: [ next quit ].
 	^ next
 ]
 
@@ -140,7 +147,9 @@ RlListening >> replayInProgress [
 RlListening >> resume [
 	self stopClip.
 	returnPoint
-		ifNil: [ player currentTime ifNil: [ player show ] ]
+		ifNil: [ player currentTime ifNil: [
+			player show.
+			player requestedSpeed ifNotNil: [ :speed | player speed: speed ] ] ]
 		ifNotNil: [
 			player currentTime: returnPoint.
 			returnPoint := nil ].
@@ -173,9 +182,13 @@ RlListening >> seek: aRecording to: aDuration [
 
 { #category : 'controlling' }
 RlListening >> setSpeed: aNumber for: aRecording [
-	"Keep the passage and its return point, even during replay."
+	"Adjust the current lesson even before Play. Leave unrelated audio alone."
+	| setting |
 	lock critical: [
-		(self isListeningTo: aRecording) ifTrue: [ player speed: aNumber ] ]
+		setting := aRecording listeningSpeedSetting.
+		(player notNil and: [ player source listeningSpeedSetting == setting ])
+			ifTrue: [ player speed: aNumber ].
+		setting value: aNumber ]
 ]
 
 { #category : 'private' }

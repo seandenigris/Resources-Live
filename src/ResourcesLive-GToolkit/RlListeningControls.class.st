@@ -264,6 +264,32 @@ RlListeningControls >> replayButtonsExpanded: expanded [
 		self replayButtonFor: 10 seconds id: #rlLong }
 ]
 
+{ #category : 'views' }
+RlListeningControls >> speedControl [
+	"Set the pace before hearing the first word. Use the same scale as Player."
+	| rate track row refresh |
+	rate := BrLabel new
+		aptitude: (BrGlamorousLabelAptitude new bold; foreground: self class listeningColor);
+		mouseCursor: BlResizeColumnCursor new;
+		hExact: 54.
+	track := RlPlaybackScrubber new
+		id: #rlSpeed;
+		from: 50 to: 300 step: 5 fine: 0.2 live: true;
+		preview: [ rate text: (self speedLabel: track currentValue) ]
+			change: [ :percent | listening setSpeed: percent / 100.0 for: recording ];
+		enableDraggingWith: rate;
+		yourself.
+	row := self speedRow: track rate: rate.
+	refresh := [
+		| percent |
+		percent := (recording listeningSpeedSetting value * 100) rounded.
+		track display: percent reference: 100.
+		(row childWithId: #rlResetSpeed) enabled: percent ~= 100 ].
+	refresh value.
+	row enqueueTask: (BlRepeatedTaskAction new delay: 250 milliseconds; action: refresh).
+	^ row
+]
+
 { #category : 'private' }
 RlListeningControls >> speedLabel: percent [
 	^ (percent / 100.0 printShowingDecimalPlaces: 2), '×'

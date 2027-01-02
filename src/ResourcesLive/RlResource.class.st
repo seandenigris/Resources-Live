@@ -308,6 +308,12 @@ RlResource >> library: anObject [
 	library := anObject
 ]
 
+{ #category : 'playing' }
+RlResource >> listeningSpeedSetting [
+	"Related recordings can share this choice while keeping their own players."
+	^ self propertyAt: #listeningSpeed ifAbsentPut: [ NewValueHolder value: 1.0 ]
+]
+
 { #category : 'accessing' }
 RlResource >> metadata [
 	^ metadata ifNil: [ metadata := OrderedCollection new ]
@@ -482,6 +488,11 @@ RlResource >> setFile: aDirectoryEntryFile [
 
 	file := aDirectoryEntryFile.
 	^ self.
+]
+
+{ #category : 'playing' }
+RlResource >> shareListeningSpeedWith: aRecording [
+	self propertyAt: #listeningSpeed put: aRecording listeningSpeedSetting
 ]
 
 { #category : 'actions' }

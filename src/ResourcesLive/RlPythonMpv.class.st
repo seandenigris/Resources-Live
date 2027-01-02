@@ -18,7 +18,7 @@ RlPythonMpv >> currentTime [
 
 { #category : 'accessing' }
 RlPythonMpv >> filename [
-	self pythonMpv newCommandFactory
+	^ self pythonMpv newCommandFactory
 		<< (self pythonMpv => #filename);
 		sendAndWait
 ]
